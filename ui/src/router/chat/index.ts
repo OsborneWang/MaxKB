@@ -63,6 +63,21 @@ chatRouter.beforeEach(async (to) => {
     return true
   }
 
+  // JSB 宿主页注入的聊天身份断言：总是先免密换取新 token，覆盖浏览器里旧聊天身份，再清理地址栏参数。
+  const jsbIdentityToken = typeof to.query.jt_chat_identity === 'string' ? to.query.jt_chat_identity.trim() : ''
+  if (jsbIdentityToken && scope !== PORTAL_AUTH_SCOPE) {
+    try {
+      await auth.postJsbAuth(scope, jsbIdentityToken)
+    } catch {
+      auth.unavailablePath = to.fullPath
+      return true
+    }
+    auth.activate(scope, authProfile)
+    const query = { ...to.query }
+    delete query.jt_chat_identity
+    return { path: to.path, query, hash: to.hash, replace: true }
+  }
+
   // 登录页始终放行：开启认证时必须登录，未开启认证时匿名用户也可主动登录
   const isLoginRoute = LOGIN_ROUTE_NAMES.has(String(to.name))
 

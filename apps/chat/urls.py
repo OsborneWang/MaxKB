@@ -36,6 +36,7 @@ v3=[
     path('mcp', v3_views.mcp_view),
     path('knowledge_mcp', knowledge_global_mcp_view),
     path('auth/anonymous', v3_views.AnonymousAuthentication.as_view()),
+    path('auth/jsb', v3_views.JsbAuthentication.as_view()),
     path('auth/login', v3_views.LocalLoginView.as_view()),
     path('auth/logout', v3_views.Logout.as_view(), name='v3_logout'),
     path('profile', v3_views.ChatAuthProfile.as_view()),

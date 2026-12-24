@@ -60,6 +60,10 @@ class Config(dict):
         "MILVUS_URI": "",
         # Milvus 鉴权 token（可选，留空表示无鉴权）；可为 API key 或 user:password 形式
         "MILVUS_TOKEN": "",
+        # JSB -> MaxKB 聊天身份断言（HS256 共享密钥；未配置时桥接认证 fail-closed）
+        "JSB_IDENTITY_SECRET": "",
+        "JSB_IDENTITY_ISSUER": "jsb",
+        "JSB_IDENTITY_AUDIENCE": "maxkb",
     }
 
     def get_debug(self) -> bool:

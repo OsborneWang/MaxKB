@@ -13,6 +13,7 @@ from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.template import Template, Context
 from django.utils.translation import gettext_lazy as _
+from urllib.parse import quote
 from rest_framework import serializers
 
 from application.models import ApplicationAccessToken
@@ -102,6 +103,8 @@ class ChatEmbedSerializer(serializers.Serializer):
                             for field in input_field_list:
                                 if field['assignment_method'] == 'api_input' and field['variable'] in params:
                                     query += f"&{field['variable']}={params[field['variable']]}"
+        if 'jt_chat_identity' in params and params.get('jt_chat_identity'):
+            query += f"&jt_chat_identity={quote(str(params.get('jt_chat_identity')), safe='')}"
         if 'asker' in params:
             query += f"&asker={params.get('asker')}"
         return query

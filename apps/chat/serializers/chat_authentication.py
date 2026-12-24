@@ -16,6 +16,12 @@ from rest_framework import serializers
 from application.models import ApplicationAccessToken, Application, ApplicationVersion
 from common.auth.common import ChatToken, parse_token
 from common.auth.constants.operate_constants import Operate
+from common.auth.jsb_identity import (
+    JSB_LOGIN_TYPE,
+    JsbIdentityError,
+    derive_jsb_chat_user_id,
+    verify_jsb_identity_token,
+)
 from common.constants.authentication_type import AuthenticationType
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
@@ -57,6 +63,30 @@ class AnonymousAuthenticationSerializer(serializers.Serializer):
                 chat_user_id, _type, str(Operate.ANNOTATION_AUTH), application_id=application_id
             ).to_token()
         return ChatToken(chat_user_id, _type, str(Operate.ANNOTATION_AUTH)).to_token()
+
+
+class JsbAuthenticationSerializer(serializers.Serializer):
+    access_token = serializers.CharField(required=True, label=_("access_token"))
+    identity_token = serializers.CharField(required=True, label=_("identity_token"))
+
+    def auth(self):
+        self.is_valid(raise_exception=True)
+        application_access_token = QuerySet(ApplicationAccessToken).filter(
+            access_token=self.data.get("access_token"), is_active=True
+        ).first()
+        if application_access_token is None:
+            raise AppApiException(500, _("Invalid application_id"))
+        try:
+            claims = verify_jsb_identity_token(self.data.get("identity_token"))
+            chat_user_id = derive_jsb_chat_user_id(claims)
+        except JsbIdentityError:
+            raise AppApiException(401, _("JSB identity authentication failed"))
+        return ChatToken(
+            chat_user_id,
+            AuthenticationType.CHAT_USER,
+            JSB_LOGIN_TYPE,
+            application_id=str(application_access_token.application_id),
+        ).to_token()
 
 
 class ChatAuthProfileSerializer(serializers.Serializer):

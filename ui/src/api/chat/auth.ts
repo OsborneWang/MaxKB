@@ -33,6 +33,16 @@ const postAnonymousAuth = (accessToken?: string, savedToken?: string) => {
   )
 }
 
+/** 使用 JSB 宿主页传来的短时聊天身份断言换取 MaxKB 聊天 Token（免密，不沿用旧聊天 token）。 */
+const postJsbAuth = (identityToken: string, accessToken?: string) => {
+  return promise<string>(
+    request.post<ApiResponse<string>>('/v3/auth/jsb', {
+      access_token: accessToken,
+      identity_token: identityToken,
+    }),
+  )
+}
+
 /** 使用对话用户账号登录；传入 accessToken 时登录到对应应用，否则登录门户。携带本地保存的 token。 */
 const postLogin = (loginRequest: ChatLoginRequest, accessToken?: string, savedToken?: string) => {
   return promise<ChatLoginResponse>(
@@ -95,6 +105,7 @@ export default {
   getApplicationAuthProfile,
   getPortalAuthProfile,
   postAnonymousAuth,
+  postJsbAuth,
   postLogin,
   postLdapLogin,
   getExternalAuthSetting,

@@ -121,6 +121,15 @@ export const useChatAuthStore = defineStore('chat-auth', {
       })
     },
 
+    /** 使用 JSB 聊天身份断言换取并覆盖当前场景的 MaxKB 聊天 token，避免沿用浏览器里旧的聊天身份。 */
+    postJsbAuth(scope: string, identityToken: string) {
+      return ChatAuthApi.postJsbAuth(identityToken, getAccessToken(scope)).then((token) => {
+        this.expiredToken = ''
+        this.setToken(token, scope)
+        return token
+      })
+    },
+
     /** 使用账号登录当前场景，携带本地保存的 token。 */
     login(loginRequest: ChatLoginRequest) {
       return ChatAuthApi.postLogin(loginRequest, getAccessToken(this.scope), getSavedToken(this.scope)).then(({ token }) => {

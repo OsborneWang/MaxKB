@@ -1,0 +1,16 @@
+# JSB chat identity bridge overlay image.
+# Base image matches the locally running MaxKB v3.0.0 (commit fa70c30e8).
+# Build after building ui/dist/chat (`cd ui && npm install && npm run build-chat`).
+FROM 1panel/maxkb:v3.0.0
+
+# Backend: JSB identity assertion verification + /v3/auth/jsb + embed query passthrough.
+COPY apps/common/auth/jsb_identity.py /opt/maxkb-app/apps/common/auth/jsb_identity.py
+COPY apps/chat/serializers/chat_authentication.py /opt/maxkb-app/apps/chat/serializers/chat_authentication.py
+COPY apps/chat/serializers/chat_embed_serializers.py /opt/maxkb-app/apps/chat/serializers/chat_embed_serializers.py
+COPY apps/chat/views/v3/chat.py /opt/maxkb-app/apps/chat/views/v3/chat.py
+COPY apps/chat/urls.py /opt/maxkb-app/apps/chat/urls.py
+COPY apps/maxkb/conf.py /opt/maxkb-app/apps/maxkb/conf.py
+
+# Frontend: rebuilt chat bundle (embed hides MaxKB account menu, adds JSB auth exchange).
+RUN rm -rf /opt/maxkb-app/ui/dist/chat
+COPY ui/dist/chat/ /opt/maxkb-app/ui/dist/chat/

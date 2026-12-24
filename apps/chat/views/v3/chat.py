@@ -36,6 +36,7 @@ from chat.serializers.chat_authentication import (
     AnonymousAuthenticationSerializer,
     ApplicationProfileSerializer,
     ChatAuthProfileSerializer,
+    JsbAuthenticationSerializer,
 )
 from common.auth import ChatTokenAuth
 from common.auth.authentication import get_is_permissions, has_permissions
@@ -134,6 +135,46 @@ class AnonymousAuthentication(APIView):
         )
         is_https = request.scheme == "https"
 
+        access_token = request.data.get("access_token")
+        cookie_path = (
+            f"{CONFIG.get_chat_path()}/{access_token}/" if access_token else f"{CONFIG.get_chat_path()}/portal"
+        )
+        response.set_cookie(
+            key="mk_file_auth",
+            value=token,
+            max_age=7 * 24 * 3600,
+            path=cookie_path,
+            secure=is_https,
+            httponly=True,
+            samesite="None" if is_https else "Lax",
+        )
+        return response
+
+
+class JsbAuthentication(APIView):
+    @extend_schema(
+        methods=["POST"],
+        description=_("Application JSB identity authentication"),
+        summary=_("Application JSB identity authentication"),
+        operation_id=_("V3 Application JSB Identity Authentication"),  # type: ignore
+        request=ChatAuthenticationAPI.get_request(),
+        responses=None,
+        tags=[_("V3 Chat")],  # type: ignore
+    )
+    def post(self, request: Request):
+        serializer = JsbAuthenticationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        token = serializer.auth()
+        response = result.success(
+            token,
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Credentials": "true",
+                "Access-Control-Allow-Methods": "POST",
+                "Access-Control-Allow-Headers": "Origin,Content-Type,Cookie,Accept,Token",
+            },
+        )
+        is_https = request.scheme == "https"
         access_token = request.data.get("access_token")
         cookie_path = (
             f"{CONFIG.get_chat_path()}/{access_token}/" if access_token else f"{CONFIG.get_chat_path()}/portal"

@@ -22,7 +22,8 @@ const { auth } = useStore()
 const APPLICATION_CHAT_VIEWS: readonly ViewType[] = [VIEW_TYPE.CHAT, VIEW_TYPE.EMBED]
 const authProfile = computed(() => (APPLICATION_CHAT_VIEWS.includes(viewType) ? auth.authProfile : null))
 
-const SHOW_PROFILE: readonly ViewType[] = [VIEW_TYPE.CHAT, VIEW_TYPE.EMBED, VIEW_TYPE.PORTAL]
+// embed 模式由 JSB 宿主页完成身份绑定与历史归属，不展示 MaxKB 账号登录/账号菜单入口。
+const SHOW_PROFILE: readonly ViewType[] = [VIEW_TYPE.CHAT, VIEW_TYPE.PORTAL]
 const msgs = useMessageListStore()
 // 会话菜单分享默认全选，内容分享由内容入口指定记录。
 const shareLink = useShareLinkStoreOptional()
@@ -158,7 +159,7 @@ function handleClearConversations() {
     </template>
     <!-- 关闭历史记录时保留弹性占位，账户入口仍吸底。 -->
     <div v-else class="min-h-0 flex-1" />
-    <!-- 账户入口固定在侧栏底部，不随历史列表滚动。 -->
+    <!-- 账户入口固定在侧栏底部，不随历史列表滚动；embed 模式不展示 MaxKB 账号入口。 -->
     <div class="mt-3 shrink-0" v-if="SHOW_PROFILE.includes(viewType)">
       <AccountMenu />
     </div>
