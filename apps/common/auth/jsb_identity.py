@@ -119,10 +119,44 @@ def jsb_session_cache_key(token):
     return f"jsb-chat:{token}"
 
 
-def create_jsb_session(token, chat_user_id, application_id, timeout):
+def build_jsb_profile(claims):
+    """从已验签断言提取展示资料（无 ChatUser 表行的轻量身份档案）。"""
+    username = str(claims.get("username") or "").strip() or f"jsb_{claims.get('sub')}"
+    nickname = str(claims.get("nickname") or "").strip() or username
+    return {
+        "username": username,
+        "nick_name": nickname,
+        "nickName": nickname,
+        "source": JSB_LOGIN_TYPE,
+    }
+
+
+def create_jsb_session(token, chat_user_id, application_id, timeout, profile=None):
     from django.core.cache import cache
-    cache.set(jsb_session_cache_key(token), {"chat_user_id": str(chat_user_id), "application_id": str(application_id)},
-              timeout=timeout, version=JSB_SESSION_CACHE_VERSION)
+    cache.set(jsb_session_cache_key(token), {
+        "chat_user_id": str(chat_user_id),
+        "application_id": str(application_id),
+        "profile": profile or {},
+    }, timeout=timeout, version=JSB_SESSION_CACHE_VERSION)
+
+
+def get_jsb_session_profile(token):
+    """读取 JSB 会话缓存中的展示资料（返回轻量对象供 Profile 序列化器使用）。"""
+    from types import SimpleNamespace
+    from django.core.cache import cache
+    session = cache.get(jsb_session_cache_key(token), version=JSB_SESSION_CACHE_VERSION) or {}
+    info = session.get("profile") or {}
+    username = info.get("username") or f"user_{session.get('chat_user_id', '')[:8]}"
+    nick_name = info.get("nick_name") or username
+    return SimpleNamespace(
+        id=str(session.get("chat_user_id") or ""),
+        username=username,
+        nick_name=nick_name,
+        email="",
+        language=None,
+        source=JSB_LOGIN_TYPE,
+        password="",
+    )
 
 
 def validate_and_touch_jsb_session(token, chat_user_id, timeout):

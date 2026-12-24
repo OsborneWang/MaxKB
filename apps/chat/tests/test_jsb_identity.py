@@ -236,3 +236,33 @@ class JsbIdentityTokenTest(SimpleTestCase):
         self.assertEqual("keep", safe_ctx["global"]["other"])
         # 原内存对象不被修改（运行期仍需真实 Token 调用 MCP）
         self.assertEqual("REAL_SECRET_TOKEN_123", ctx["global"]["jt_mcp_session"])
+
+class JsbProfileBridgeTest(SimpleTestCase):
+    def test_profile_from_session_and_asker_serializer(self):
+        from django.core.cache import cache
+        from common.auth.jsb_identity import (
+            JSB_SESSION_CACHE_VERSION,
+            build_jsb_profile,
+            create_jsb_session,
+            delete_jsb_session,
+            get_jsb_session_profile,
+        )
+        from system_manage.serializers.chat_user import ChatUserProfileSerializer
+
+        token = "unit-jsb-session-token"
+        profile = build_jsb_profile({"sub": "1", "username": "admin", "nickname": "管理员"})
+        store = {}
+        with patch("django.core.cache.cache.set", side_effect=lambda k, v, **kw: store.__setitem__(k, v)), \
+             patch("django.core.cache.cache.get", side_effect=lambda k, **kw: store.get(k)), \
+             patch("django.core.cache.cache.delete", side_effect=lambda k, **kw: store.pop(k, None)):
+            create_jsb_session(token, "46cf4b29-f58f-514e-bf06-b5bf6d126a45", "app-1", 3600, profile=profile)
+            cached_profile = get_jsb_session_profile(token)
+            data = ChatUserProfileSerializer().profile(cached_profile, source="JSB")
+            self.assertEqual("admin", data["username"])
+            self.assertEqual("管理员", data["nick_name"])
+            self.assertEqual("JSB", data["source"])
+            self.assertFalse(data["is_edit_password"])
+            delete_jsb_session(token)
+            fallback = get_jsb_session_profile(token)
+            self.assertIsNotNone(fallback)
+

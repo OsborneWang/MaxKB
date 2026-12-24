@@ -267,11 +267,16 @@ class ChatView(APIView):
     @has_permissions(ChatPermissionConstants.get_aggregate_permissions())
     def post(self, request: Request, application_id: str, chat_id: str):
         ip_address = _get_ip_address(request)
+        principal_profile = request.user.profile
+        jsb_profile = None
+        if str(getattr(principal_profile, "source", "") or "").upper() == "JSB":
+            jsb_profile = {"username": principal_profile.username, "nick_name": principal_profile.nick_name}
         return ChatSerializers(
             data={
                 "chat_id": chat_id,
                 "chat_user_id": request.user.id,
                 "chat_user_type": request.user.type,
+                "jsb_profile": jsb_profile,
                 "application_id": application_id,
                 "debug": False,
                 "ip_address": ip_address,

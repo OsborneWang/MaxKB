@@ -90,8 +90,9 @@ class JsbAuthenticationSerializer(serializers.Serializer):
             JSB_LOGIN_TYPE,
             application_id=str(application_access_token.application_id),
         ).to_token()
-        from common.auth.jsb_identity import create_jsb_session
-        create_jsb_session(token, chat_user_id, str(application_access_token.application_id), CONFIG.get_session_timeout())
+        from common.auth.jsb_identity import create_jsb_session, build_jsb_profile
+        create_jsb_session(token, chat_user_id, str(application_access_token.application_id), CONFIG.get_session_timeout(),
+                           profile=build_jsb_profile(claims))
         return token
 
 

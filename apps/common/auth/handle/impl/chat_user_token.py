@@ -147,8 +147,11 @@ class ChatUserToken(AuthBaseHandle):
         )
         chat_user = None
         if login_type and login_type.upper() == "JSB":
-            from common.auth.jsb_identity import validate_and_touch_jsb_session
+            from common.auth.jsb_identity import validate_and_touch_jsb_session, get_jsb_session_profile
             validate_and_touch_jsb_session(token, user_id, CONFIG.get_session_timeout())
+            # JSB 用户不落 ChatUser 表（仍是 ANONYMOUS_USER 以保持历史归属兼容），
+            # 但把真实身份档案放进 Principal，供当前用户接口、会话发起人展示使用。
+            chat_user = get_jsb_session_profile(token)
         if _type == AuthenticationType.CHAT_USER.value:
             chat_user = QuerySet(ChatUser).filter(id=user_id).first()
             if not chat_user:

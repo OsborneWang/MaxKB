@@ -120,6 +120,14 @@ class ChatSerializers(serializers.Serializer):
     debug = serializers.BooleanField(required=False, label=_("Debug"))
     ip_address = serializers.CharField(required=False, label=_("IP Address"), allow_null=True, allow_blank=True)
     source = serializers.JSONField(required=False, label=_("Source"))
+    jsb_profile = serializers.JSONField(required=False, allow_null=True, write_only=True)
+
+    def _jsb_asker(self):
+        profile = (self.validated_data or {}).get("jsb_profile") if hasattr(self, "validated_data") else None
+        if isinstance(profile, dict) and profile.get("username"):
+            return {"id": str(self.data.get("chat_user_id")), "username": profile.get("username"),
+                    "nick_name": profile.get("nick_name") or profile.get("username"), "source": "JSB"}
+        return None
 
     # ---------- 会话行（一次查询，全程复用） ----------
     def get_chat(self):
@@ -311,7 +319,11 @@ class ChatSerializers(serializers.Serializer):
         default_model_setting = application.default_model_setting or {}
 
         # 对话用户信息（asker 取自 form_data）
-        chat_user = resolve_chat_user(chat_user_id, chat_user_type, asker=form_data.get("asker"))
+        asker_info = form_data.get("asker")
+        jsb_profile = self._jsb_asker()
+        if jsb_profile is not None:
+            asker_info = jsb_profile
+        chat_user = resolve_chat_user(chat_user_id, chat_user_type, asker=asker_info)
         chat_user_group = resolve_chat_user_group(chat_user)
 
         history_chat_record = ChatHistory(chat_id).load(exclude_record_id=chat_record_id)
@@ -515,7 +527,8 @@ class ChatSerializers(serializers.Serializer):
         question = message_dict.get("content", "") if isinstance(message_dict, dict) else message_dict
         form_data = instance.get("form_data") or {}
         chat_user = resolve_chat_user(
-            self.data.get("chat_user_id"), self.data.get("chat_user_type"), asker=form_data.get("asker")
+            self.data.get("chat_user_id"), self.data.get("chat_user_type"),
+            asker=self._jsb_asker() or form_data.get("asker")
         )
         self.ensure_chat_row(question, chat_user)
         record = ChatRecord(id=chat_record_id, **{**self.get_defaults_record(message_dict), "messages": [block]})
@@ -586,6 +599,7 @@ class OpenAIChatSerializer(serializers.Serializer):
     chat_user_type = serializers.CharField(required=True, label=_("Client Type"))
     ip_address = serializers.CharField(required=False, label=_("IP Address"))
     source = serializers.JSONField(required=False, label=_("Source"))
+    jsb_profile = serializers.JSONField(required=False, allow_null=True, write_only=True)
 
     @staticmethod
     def get_message(instance):
@@ -636,6 +650,7 @@ class OpenChatSerializers(serializers.Serializer):
     debug = serializers.BooleanField(required=True, label=_("Debug"))
     ip_address = serializers.CharField(required=False, label=_("IP Address"))
     source = serializers.JSONField(required=False, label=_("Source"))
+    jsb_profile = serializers.JSONField(required=False, allow_null=True, write_only=True)
 
     def is_valid(self, *, raise_exception=False):
         super().is_valid(raise_exception=True)
