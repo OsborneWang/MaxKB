@@ -104,10 +104,11 @@ class JsbIdentityTokenTest(SimpleTestCase):
 
     def test_serializer_ignores_client_identity_and_issues_stable_token(self):
         token = _make_token(_claims())
-        fake_app_token = type("AppToken", (), {"application_id": "application-1"})()
+        fake_app_token = type("AppToken", (), {"application_id": "application-1", "authentication": False})()
         with (
             patch("chat.serializers.chat_authentication.QuerySet") as query_set,
             patch("common.auth.common.get_key", return_value="test-signing-key"),
+            patch("django.core.cache.cache") as fake_cache,
         ):
             query_set.return_value.filter.return_value.first.return_value = fake_app_token
             issued = JsbAuthenticationSerializer(
@@ -139,7 +140,7 @@ class JsbIdentityTokenTest(SimpleTestCase):
             patch("common.auth.common.get_key", return_value="test-signing-key"),
         ):
             query_set.return_value.filter.return_value.first.return_value = type(
-                "AppToken", (), {"application_id": "application-1"}
+                "AppToken", (), {"application_id": "application-1", "authentication": False}
             )()
             with self.assertRaises(AppApiException) as ctx:
                 JsbAuthenticationSerializer(
@@ -152,7 +153,17 @@ class JsbIdentityTokenTest(SimpleTestCase):
                 JsbAuthenticationSerializer(
                     data={"access_token": "invalid", "identity_token": _make_token(_claims())}
                 ).auth()
-            self.assertEqual(500, ctx.exception.code)
+            self.assertEqual(401, ctx.exception.code)
+
+            # authentication=True 的应用禁止免密桥接，返回 403
+            query_set.return_value.filter.return_value.first.return_value = type(
+                "AppToken", (), {"application_id": "application-1", "authentication": True}
+            )()
+            with self.assertRaises(AppApiException) as ctx:
+                JsbAuthenticationSerializer(
+                    data={"access_token": "login-only-app", "identity_token": _make_token(_claims())}
+                ).auth()
+            self.assertEqual(403, ctx.exception.code)
 
     def test_embed_query_passes_chat_identity(self):
         class FakeApp:
@@ -173,5 +184,55 @@ class JsbIdentityTokenTest(SimpleTestCase):
             FakeApp(),
             {"jt_mcp_session": "session-token", "jt_chat_identity": "a+b.c"},
         )
-        self.assertIn("jt_mcp_session=session-token", query)
-        self.assertIn("jt_chat_identity=a%2Bb.c", query)
+        self.assertNotIn("jt_chat_identity", query)
+        self.assertNotIn("session-token", ChatEmbedSerializer.get_query_api_input(FakeApp(), {"jt_mcp_session": "secret-mcp-token"}))
+
+    def test_jsb_token_requires_server_session_and_expires(self):
+        """login_type=JSB 的 Token 必须有服务端缓存会话，且签名年龄超过 SESSION_TIMEOUT 即失效。"""
+        from django.core import signing
+        from common.auth import jsb_identity
+        from common.auth.handle.impl.chat_user_token import ChatUserToken
+        from common.auth.common import ChatToken, parse_token
+        from common.constants.authentication_type import AuthenticationType
+
+        now = int(time.time())
+        with (
+            patch("common.auth.common.get_key", return_value="test-signing-key"),
+            patch("common.auth.jsb_identity.CONFIG") as mock_cfg,
+            patch("django.core.cache.cache") as fake_cache,
+        ):
+            mock_cfg.get_session_timeout.return_value = 28800
+            token = ChatToken("46cf-uuid", AuthenticationType.CHAT_USER, "JSB", application_id="app-1").to_token()
+            jsb_identity.create_jsb_session(token, "46cf-uuid", "app-1", 28800)
+            fake_cache.get.return_value = {"chat_user_id": "46cf-uuid", "application_id": "app-1"}
+            jsb_identity.validate_and_touch_jsb_session(token, "46cf-uuid", 28800)
+            fake_cache.touch.assert_called()
+
+            # 登出删除缓存后，缓存返回 None -> 抛 AppAuthenticationFailed
+            fake_cache.get.return_value = None
+            with self.assertRaises(Exception):
+                jsb_identity.validate_and_touch_jsb_session(token, "46cf-uuid", 28800)
+
+        # 签名超龄：直接篡改时间戳不可行（签名保护），用 mock time 使 signing.loads 检查 max_age 过期
+        raw_old = signing.dumps(
+            {"id": "46cf-uuid", "type": "CHAT_USER", "login_type": "JSB"},
+            key="test-signing-key",
+        )
+        from django.core.signing import TimestampSigner
+        signer = TimestampSigner(key="test-signing-key")
+        with patch("time.time", return_value=now - 40000):
+            old_signed = signer.sign_object({"id": "x", "type": "CHAT_USER", "login_type": "JSB"})
+        with patch("common.auth.common.get_key", return_value="test-signing-key"):
+            with self.assertRaises(Exception):
+                parse_token(old_signed)
+
+    def test_sensitive_snapshot_masks_mcp_session(self):
+        from common.utils.sensitive_mask import sanitize_workflow_snapshot
+        ctx = {"global": {"jt_mcp_session": "REAL_SECRET_TOKEN_123", "other": "keep"}}
+        details = [{"global_fields": [{"key": "jt_mcp_session", "value": "REAL_SECRET_TOKEN_123"}]}]
+        safe_ctx, safe_details = sanitize_workflow_snapshot(ctx, details)
+        self.assertEqual("******", safe_ctx["global"]["jt_mcp_session"])
+        self.assertEqual("******", safe_details[0]["global_fields"][0]["value"])
+        self.assertEqual("keep", safe_ctx["global"]["other"])
+        # 原内存对象不被修改（运行期仍需真实 Token 调用 MCP）
+        self.assertEqual("REAL_SECRET_TOKEN_123", ctx["global"]["jt_mcp_session"])

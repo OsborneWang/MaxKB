@@ -102,9 +102,11 @@ class ChatEmbedSerializer(serializers.Serializer):
                         if input_field_list is not None:
                             for field in input_field_list:
                                 if field['assignment_method'] == 'api_input' and field['variable'] in params:
-                                    query += f"&{field['variable']}={params[field['variable']]}"
-        if 'jt_chat_identity' in params and params.get('jt_chat_identity'):
-            query += f"&jt_chat_identity={quote(str(params.get('jt_chat_identity')), safe='')}"
+                                    variable = field['variable']
+                                    # 安全基线：聊天/MCP 凭证严禁进入 iframe URL 查询参数，由 postMessage 通道下发
+                                    if variable in ('jt_mcp_session', 'jt_chat_identity'):
+                                        continue
+                                    query += f"&{variable}={quote(str(params[variable]), safe='')}"
         if 'asker' in params:
             query += f"&asker={params.get('asker')}"
         return query

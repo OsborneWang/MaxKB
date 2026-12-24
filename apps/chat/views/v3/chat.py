@@ -41,6 +41,19 @@ from chat.serializers.chat_authentication import (
 from common.auth import ChatTokenAuth
 from common.auth.authentication import get_is_permissions, has_permissions
 from common.auth.common import ChatToken
+
+
+def is_allowed_jsb_origin(origin):
+    """JSB 跨站嵌入桥接的允许来源：默认允许同源与配置的 JSB_ORIGINS（逗号分隔），本地回环默认允许。"""
+    if not origin:
+        return False
+    configured = CONFIG.get("JSB_ORIGINS") or CONFIG.get("JSB_ALLOWED_ORIGINS") or ""
+    allowed = {item.strip().rstrip("/") for item in str(configured).split(",") if item.strip()}
+    from urllib.parse import urlparse
+    parsed = urlparse(origin)
+    if parsed.scheme in ("http", "https") and parsed.hostname in ("127.0.0.1", "localhost"):
+        return True
+    return origin.rstrip("/") in allowed
 from common.auth.constants.chat_permission_constants import ChatPermissionConstants
 from common.auth.constants.operate_constants import Operate
 from common.constants.authentication_type import AuthenticationType
@@ -152,6 +165,17 @@ class AnonymousAuthentication(APIView):
 
 
 class JsbAuthentication(APIView):
+    def options(self, request, *args, **kwargs):
+        origin = request.META.get("HTTP_ORIGIN") or ""
+        response = HttpResponse()
+        if origin and is_allowed_jsb_origin(origin):
+            response["Access-Control-Allow-Origin"] = origin
+            response["Access-Control-Allow-Credentials"] = "true"
+            response["Vary"] = "Origin"
+        response["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+        response["Access-Control-Allow-Headers"] = "Origin,Content-Type,Cookie,Accept,Token,Authorization"
+        return response
+
     @extend_schema(
         methods=["POST"],
         description=_("Application JSB identity authentication"),
@@ -164,26 +188,20 @@ class JsbAuthentication(APIView):
     def post(self, request: Request):
         serializer = JsbAuthenticationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        token = serializer.auth()
-        response = result.success(
-            token,
-            headers={
-                "Access-Control-Allow-Origin": "*",
-                "Access-Control-Allow-Credentials": "true",
-                "Access-Control-Allow-Methods": "POST",
-                "Access-Control-Allow-Headers": "Origin,Content-Type,Cookie,Accept,Token",
-            },
-        )
-        is_https = request.scheme == "https"
+        token = serializer.auth(request)
+        response = result.success(token)
+        origin = request.META.get("HTTP_ORIGIN") or ""
+        if origin and is_allowed_jsb_origin(origin):
+            response["Access-Control-Allow-Origin"] = origin
+            response["Access-Control-Allow-Credentials"] = "true"
+            response["Vary"] = "Origin"
+        is_https = request.is_secure()
         access_token = request.data.get("access_token")
-        cookie_path = (
-            f"{CONFIG.get_chat_path()}/{access_token}/" if access_token else f"{CONFIG.get_chat_path()}/portal"
-        )
         response.set_cookie(
-            key="mk_file_auth",
+            key=FILE_AUTH_COOKIE,
             value=token,
-            max_age=7 * 24 * 3600,
-            path=cookie_path,
+            max_age=CONFIG.get_session_timeout(),
+            path=get_chat_user_cookie_path(access_token),
             secure=is_https,
             httponly=True,
             samesite="None" if is_https else "Lax",
@@ -653,5 +671,8 @@ class Logout(APIView):
     def post(self, request: Request):
         version, get_key = Cache_Version.CHAT_USER_TOKEN.value
         auth = request.META.get("HTTP_AUTHORIZATION")
-        cache.delete(get_key(token=auth[7:]), version=version)
+        raw_token = auth[7:]
+        cache.delete(get_key(token=raw_token), version=version)
+        from common.auth.jsb_identity import delete_jsb_session
+        delete_jsb_session(raw_token)
         return clear_file_auth_cookie(request, result.success(True), request.query_params.get("accessToken"))

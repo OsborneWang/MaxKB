@@ -275,12 +275,14 @@ class ChatSerializers(serializers.Serializer):
         message_tokens = usage["prompt_tokens"]
         answer_tokens = usage["completion_tokens"]
         ChatUserTokenQuota.consume(chat_user_id, message_tokens + answer_tokens)
+        from common.utils.sensitive_mask import sanitize_workflow_snapshot
+        safe_context, safe_details = sanitize_workflow_snapshot(workflow_context, details)
         QuerySet(ChatRecord).filter(id=chat_record_id).update(
-            workflow_context=workflow_context,
+            workflow_context=safe_context,
             messages=messages,
             message_tokens=message_tokens,
             answer_tokens=answer_tokens,
-            details=details,
+            details=safe_details,
             run_time=run_time,
         )
 
@@ -396,13 +398,15 @@ class ChatSerializers(serializers.Serializer):
                 ChatCountSerializer(data={"chat_id": chat_id}).update_chat()
                 # 表单续跑时 message_dict.content 为空;保留原记录里的用户问题,避免 WORKFLOW 历史丢问题
                 question = chat_record.question if (chat_record and chat_record.question) else message_dict
+                from common.utils.sensitive_mask import sanitize_workflow_snapshot
+                _, safe_details = sanitize_workflow_snapshot(None, details)
                 ChatHistory(chat_id).append(
                     ChatRecord(
                         id=chat_record_id_str,
                         chat_id=chat_id,
                         question=question,
                         messages=messages,
-                        details=details,
+                        details=safe_details,
                         create_time=timezone.now(),
                     )
                 )

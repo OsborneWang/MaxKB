@@ -64,6 +64,8 @@ class Config(dict):
         "JSB_IDENTITY_SECRET": "",
         "JSB_IDENTITY_ISSUER": "jsb",
         "JSB_IDENTITY_AUDIENCE": "maxkb",
+        # 允许跨站 postMessage / 桥接请求的 JSB 来源 Origin 列表（逗号分隔），本机回环地址默认允许
+        "JSB_ORIGINS": "",
     }
 
     def get_debug(self) -> bool:

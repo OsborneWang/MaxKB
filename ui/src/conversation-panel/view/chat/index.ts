@@ -20,6 +20,7 @@ import { APPLICATION_DISPLAY_SETTING_DEFAULT } from '@/constants/application'
 import { t } from '@/locales'
 import { useStore } from '@/stores/chat'
 import { copyText } from '@/utils/clipboard'
+import { getJsbMcpSessionToken } from '@/utils/jsb-bridge'
 /** chat 模式在通用组件 store 之外提供分享;debug 模式无分享。 */
 export interface ChatConversationBundle extends ConversationBundle {
   share: ShareLinkStore
@@ -93,7 +94,14 @@ export function createChatConversation(routing: ChatConversationRouting = useApp
     remove: (id) => ConversationApi.deleteConversation(getApplicationId(), id),
     truncate: (cid, rid) => ConversationApi.truncateConversation(getApplicationId(), cid, rid),
     rename: (id, data) => ConversationApi.putConversation(getApplicationId(), id, data),
-    chatMessage: (cid, data) => ConversationApi.postConversationMessage(getApplicationId(), cid, data),
+    chatMessage: (cid, data) => {
+      // 统一在 API 适配层注入内存中的可信 MCP 会话，确保重答/表单续跑等所有入口一致且不进入 URL
+      const trustedMcpSession = getJsbMcpSessionToken()
+      const payload = trustedMcpSession
+        ? { ...data, form_data: { ...((data.form_data as Record<string, unknown>) || {}), jt_mcp_session: trustedMcpSession } }
+        : data
+      return ConversationApi.postConversationMessage(getApplicationId(), cid, payload)
+    },
     resumeMessage: (cid, rid) => ConversationApi.postResumeConversationMessage(getApplicationId(), cid, rid),
     uploadFile: (file, cid, onProgress) => FileApi.postUploadFile(file, cid, FILE_SOURCE_TYPE.CHAT, onProgress).request,
     cancel: (cid) => ConversationApi.postCancelConversationMessage(cid),

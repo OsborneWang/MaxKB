@@ -4,6 +4,7 @@ import type { RouteLocationNormalized } from 'vue-router'
 import { chatRoutes } from './routes'
 import { useStore } from '@/stores/chat'
 import { PORTAL_AUTH_SCOPE, isAnonymousToken } from '@/stores/chat/auth'
+import { getJsbChatIdentityToken } from '@/utils/jsb-bridge'
 
 const CHAT_BASE_PATH = window.MaxKB?.prefix || import.meta.env.VITE_BASE_PATH || '/chat/'
 
@@ -63,19 +64,26 @@ chatRouter.beforeEach(async (to) => {
     return true
   }
 
-  // JSB 宿主页注入的聊天身份断言：总是先免密换取新 token，覆盖浏览器里旧聊天身份，再清理地址栏参数。
-  const jsbIdentityToken = typeof to.query.jt_chat_identity === 'string' ? to.query.jt_chat_identity.trim() : ''
-  if (jsbIdentityToken && scope !== PORTAL_AUTH_SCOPE) {
+  // 清理地址栏中遗留的敏感参数（兼容旧版本链接），敏感凭证不再从 URL 读取。
+  if ('jt_chat_identity' in to.query || 'jt_mcp_session' in to.query) {
+    const cleanQuery = { ...to.query }
+    delete cleanQuery.jt_chat_identity
+    delete cleanQuery.jt_mcp_session
+    return { path: to.path, query: cleanQuery, hash: to.hash, replace: true }
+  }
+
+  // JSB 宿主页通过 postMessage 注入的内存身份断言：首次进入或身份变化时免密换取并覆盖旧 MaxKB 聊天 Token。
+  const jsbIdentityToken = getJsbChatIdentityToken()
+  if (jsbIdentityToken && scope !== PORTAL_AUTH_SCOPE && auth.lastJsbIdentityToken !== jsbIdentityToken) {
     try {
       await auth.postJsbAuth(scope, jsbIdentityToken)
+      auth.lastJsbIdentityToken = jsbIdentityToken
     } catch {
       auth.unavailablePath = to.fullPath
       return true
     }
     auth.activate(scope, authProfile)
-    const query = { ...to.query }
-    delete query.jt_chat_identity
-    return { path: to.path, query, hash: to.hash, replace: true }
+    return true
   }
 
   // 登录页始终放行：开启认证时必须登录，未开启认证时匿名用户也可主动登录

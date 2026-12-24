@@ -1,16 +1,31 @@
-# JSB chat identity bridge overlay image.
-# Base image matches the locally running MaxKB v3.0.0 (commit fa70c30e8).
-# Build after building ui/dist/chat (`cd ui && npm install && npm run build-chat`).
+# syntax=docker/dockerfile:1
+# JSB chat identity bridge image for MaxKB v3.0.0 (commit fa70c30e8).
+# Reproducible multi-stage build: chat UI is built inside Docker, no prebuilt dist required.
+
+FROM node:22.14.0-alpine AS ui-builder
+WORKDIR /ui
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY ui/ ./
+RUN npm run build-chat
+
 FROM 1panel/maxkb:v3.0.0
 
-# Backend: JSB identity assertion verification + /v3/auth/jsb + embed query passthrough.
+# Backend: JSB identity assertion verification + session binding + /v3/auth/jsb + sensitive masking.
 COPY apps/common/auth/jsb_identity.py /opt/maxkb-app/apps/common/auth/jsb_identity.py
+COPY apps/common/auth/common.py /opt/maxkb-app/apps/common/auth/common.py
+COPY apps/common/auth/handle/impl/chat_user_token.py /opt/maxkb-app/apps/common/auth/handle/impl/chat_user_token.py
+COPY apps/common/utils/sensitive_mask.py /opt/maxkb-app/apps/common/utils/sensitive_mask.py
 COPY apps/chat/serializers/chat_authentication.py /opt/maxkb-app/apps/chat/serializers/chat_authentication.py
+COPY apps/chat/serializers/chat.py /opt/maxkb-app/apps/chat/serializers/chat.py
 COPY apps/chat/serializers/chat_embed_serializers.py /opt/maxkb-app/apps/chat/serializers/chat_embed_serializers.py
 COPY apps/chat/views/v3/chat.py /opt/maxkb-app/apps/chat/views/v3/chat.py
 COPY apps/chat/urls.py /opt/maxkb-app/apps/chat/urls.py
 COPY apps/maxkb/conf.py /opt/maxkb-app/apps/maxkb/conf.py
 
-# Frontend: rebuilt chat bundle (embed hides MaxKB account menu, adds JSB auth exchange).
+# Tests: included inside the image so verification is reproducible anywhere.
+COPY apps/chat/tests/test_jsb_identity.py /opt/maxkb-app/apps/chat/tests/test_jsb_identity.py
+
+# Frontend: rebuilt chat bundle (embed hides MaxKB account menu, postMessage credential bridge).
 RUN rm -rf /opt/maxkb-app/ui/dist/chat
-COPY ui/dist/chat/ /opt/maxkb-app/ui/dist/chat/
+COPY --from=ui-builder /ui/dist/chat/ /opt/maxkb-app/ui/dist/chat/

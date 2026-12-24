@@ -6,6 +6,7 @@ import type { DynamicFormValue, FormField } from '@/components/mk-dynamics-form'
 import type { Ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import { t } from '@/locales'
+import { getJsbMcpSessionToken } from '@/utils/jsb-bridge'
 
 /** 开始节点中旧版简写字段（input / select / date）的配置结构。 */
 interface LegacyInputField {
@@ -84,6 +85,14 @@ function getApiInputFields(properties: BaseNodeProperties): FormField[] {
 // ===== 地址栏参数 =====
 /** 提问人：不在开始节点配置中，同样由地址栏传入。 */
 const ASKER_FIELD = 'asker'
+const JSB_MCP_SESSION_FIELD = 'jt_mcp_session'
+
+function getFieldInputValue(query: LocationQuery, fieldName: string, defaultValue: unknown) {
+  if (fieldName === JSB_MCP_SESSION_FIELD) {
+    return getJsbMcpSessionToken() || undefined
+  }
+  return getQueryValue(query, fieldName) ?? (defaultValue as DynamicFormValue | undefined)
+}
 
 /** 地址栏参数值：无值参数（?a）视为未传；vue-router 已解码，无需再次解码。 */
 function getQueryValue(query: LocationQuery, field: string): DynamicFormValue | undefined {
@@ -173,7 +182,7 @@ export function createUserFormStore(deps: UserFormDeps) {
     const query = getRouteQuery?.() ?? {}
     const values: Dict<DynamicFormValue> = {}
     for (const field of apiInputFields.value) {
-      const value = getQueryValue(query, field.field) ?? field.default_value
+      const value = getFieldInputValue(query, field.field, field.default_value)
       if (hasValue(value)) values[field.field] = value as DynamicFormValue
     }
     const asker = getQueryValue(query, ASKER_FIELD)

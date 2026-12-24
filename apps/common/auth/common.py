@@ -70,8 +70,12 @@ class ChatToken:
         return signing.dumps(self.to_dict(), key=get_key())
 
 
-def parse_token(token):
-    details = signing.loads(token, key=get_key())
+def parse_token(token, max_age=None):
+    from maxkb.const import CONFIG
+    details = signing.loads(token, key=get_key(), max_age=max_age)
+    if details.get("login_type") == "JSB" and max_age is None:
+        max_age = CONFIG.get_session_timeout()
+        details = signing.loads(token, key=get_key(), max_age=max_age)
     _type = details.get("type")
     if _type:
         if _type == AuthenticationType.SYSTEM_USER.value:

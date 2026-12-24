@@ -146,6 +146,9 @@ class ChatUserToken(AuthBaseHandle):
             ChatUserType.CHAT_USER if login_type_list.__contains__(login_type.upper()) else ChatUserType.ANONYMOUS_USER
         )
         chat_user = None
+        if login_type and login_type.upper() == "JSB":
+            from common.auth.jsb_identity import validate_and_touch_jsb_session
+            validate_and_touch_jsb_session(token, user_id, CONFIG.get_session_timeout())
         if _type == AuthenticationType.CHAT_USER.value:
             chat_user = QuerySet(ChatUser).filter(id=user_id).first()
             if not chat_user:

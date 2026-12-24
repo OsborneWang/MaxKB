@@ -15,6 +15,7 @@ import time
 import uuid
 
 from maxkb.const import CONFIG
+from common.exception.app_exception import AppAuthenticationFailed
 
 JSB_LOGIN_TYPE = "JSB"
 JSB_CHAT_NAMESPACE = uuid.UUID("2f6c4d7e-8a91-4b3c-9d2e-5a7f1c8b3e64")
@@ -107,3 +108,32 @@ def derive_jsb_chat_user_id(claims):
     if not subject or not user_type:
         raise JsbIdentityError("missing subject")
     return str(uuid.uuid5(JSB_CHAT_NAMESPACE, f"jsb:{user_type}:{subject}"))
+
+
+
+# JSB 影子聊天用户无 ChatUser 表行，使用独立缓存键保存服务端会话，避免污染 ChatUser 会话缓存。
+JSB_SESSION_CACHE_VERSION = "JSB_CHAT_SESSION"
+
+
+def jsb_session_cache_key(token):
+    return f"jsb-chat:{token}"
+
+
+def create_jsb_session(token, chat_user_id, application_id, timeout):
+    from django.core.cache import cache
+    cache.set(jsb_session_cache_key(token), {"chat_user_id": str(chat_user_id), "application_id": str(application_id)},
+              timeout=timeout, version=JSB_SESSION_CACHE_VERSION)
+
+
+def validate_and_touch_jsb_session(token, chat_user_id, timeout):
+    from django.core.cache import cache
+    key = jsb_session_cache_key(token)
+    session = cache.get(key, version=JSB_SESSION_CACHE_VERSION)
+    if not session or str(session.get("chat_user_id")) != str(chat_user_id):
+        raise AppAuthenticationFailed(1002, "Login expired")
+    cache.touch(key, timeout=timeout, version=JSB_SESSION_CACHE_VERSION)
+
+
+def delete_jsb_session(token):
+    from django.core.cache import cache
+    cache.delete(jsb_session_cache_key(token), version=JSB_SESSION_CACHE_VERSION)

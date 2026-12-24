@@ -58,13 +58,15 @@ interface ChatAuthState {
   token: string
   /** 本次页面中已失效（401）的 token；仍保留在本地存储中，供重新认证时携带。 */
   expiredToken: string
+  /** 当前内存中已完成免密换取的 JSB 身份断言（不持久化），用于避免同页重复换取。 */
+  lastJsbIdentityToken: string
   /** 初始化失败的对话地址；只在该地址展示服务不可用，避免影响其他应用或分享页。 */
   unavailablePath: string
   authProfile: AuthProfile<unknown> | null
 }
 
 export const useChatAuthStore = defineStore('chat-auth', {
-  state: (): ChatAuthState => ({ scope: '', token: '', expiredToken: '', unavailablePath: '', authProfile: null }),
+  state: (): ChatAuthState => ({ scope: '', token: '', expiredToken: '', lastJsbIdentityToken: '', unavailablePath: '', authProfile: null }),
 
   getters: {
     isAuthenticated: (state) => Boolean(state.token),

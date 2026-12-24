@@ -25,10 +25,11 @@ from common.auth.jsb_identity import (
 from common.constants.authentication_type import AuthenticationType
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
-from common.exception.app_exception import NotFound404, AppUnauthorizedFailed, AppApiException
+from common.exception.app_exception import NotFound404, AppUnauthorizedFailed, AppApiException, AppAuthenticationFailed
 from common.utils.rsa_util import get_key_pair_by_sql
 from maxkb.settings import edition
 from portal.models import Portal
+from maxkb.const import CONFIG
 
 
 def _is_license_valid():
@@ -69,24 +70,29 @@ class JsbAuthenticationSerializer(serializers.Serializer):
     access_token = serializers.CharField(required=True, label=_("access_token"))
     identity_token = serializers.CharField(required=True, label=_("identity_token"))
 
-    def auth(self):
+    def auth(self, request=None):
         self.is_valid(raise_exception=True)
         application_access_token = QuerySet(ApplicationAccessToken).filter(
             access_token=self.data.get("access_token"), is_active=True
         ).first()
         if application_access_token is None:
-            raise AppApiException(500, _("Invalid application_id"))
+            raise AppAuthenticationFailed(401, _("Invalid application access_token"))
+        if application_access_token.authentication:
+            raise AppUnauthorizedFailed(403, _("Application requires login authentication"))
         try:
             claims = verify_jsb_identity_token(self.data.get("identity_token"))
             chat_user_id = derive_jsb_chat_user_id(claims)
         except JsbIdentityError:
-            raise AppApiException(401, _("JSB identity authentication failed"))
-        return ChatToken(
+            raise AppAuthenticationFailed(401, _("JSB identity authentication failed"))
+        token = ChatToken(
             chat_user_id,
             AuthenticationType.CHAT_USER,
             JSB_LOGIN_TYPE,
             application_id=str(application_access_token.application_id),
         ).to_token()
+        from common.auth.jsb_identity import create_jsb_session
+        create_jsb_session(token, chat_user_id, str(application_access_token.application_id), CONFIG.get_session_timeout())
+        return token
 
 
 class ChatAuthProfileSerializer(serializers.Serializer):

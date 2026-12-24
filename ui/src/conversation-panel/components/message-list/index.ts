@@ -7,6 +7,7 @@ import type { InjectionKey, Ref } from 'vue'
 import { aggregators } from '../../core/aggregators'
 import { StreamSpeech, isSpeechSupported } from '../../core/speech'
 import { ConversationStream } from '../../core/stream'
+import { getJsbMcpSessionToken } from '@/utils/jsb-bridge'
 
 export interface MessageListDeps extends Pick<
   ConversationApiAdapter,
@@ -277,7 +278,13 @@ export function createMessageListStore(deps: MessageListDeps) {
     if (!target) return
 
     const payload: Dict<unknown> = { message: opts.message, stream: true, re_chat: opts.reChat ?? false }
-    if (opts.formData) payload.form_data = opts.formData
+    const mergedFormData: Dict<unknown> = { ...(opts.formData || {}) }
+    // JSB 桥接模式下以内存中的可信 mcpSession 为准（禁止普通表单/旧路由 query 覆盖）
+    const trustedMcpSession = getJsbMcpSessionToken()
+    if (trustedMcpSession) {
+      mergedFormData.jt_mcp_session = trustedMcpSession
+    }
+    if (Object.keys(mergedFormData).length > 0) payload.form_data = mergedFormData
     if (opts.position !== undefined) payload.position = opts.position
     if (opts.chatRecordId) payload.chat_record_id = opts.chatRecordId
     if (opts.chunkId) payload.chunk_id = opts.chunkId

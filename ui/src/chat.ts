@@ -6,6 +6,7 @@ import { createAppI18n } from '@/locales'
 import router from '@/router/chat'
 import { pinia, useStore } from '@/stores/chat'
 import { configureElementPlus } from '@/utils/element-plus'
+import { installJsbBridge } from '@/utils/jsb-bridge'
 import 'element-plus/dist/index.css'
 import '@/styles/tailwind.css'
 import '@/styles/index.scss'
@@ -21,4 +22,6 @@ app.use(createAppI18n(useStore().user, null))
 app.use(router)
 app.use(ElementPlus)
 
-app.mount('#app')
+void installJsbBridge().then(() => {
+  app.mount('#app')
+})
