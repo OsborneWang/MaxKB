@@ -123,10 +123,14 @@ def build_jsb_profile(claims):
     """从已验签断言提取展示资料（无 ChatUser 表行的轻量身份档案）。"""
     username = str(claims.get("username") or "").strip() or f"jsb_{claims.get('sub')}"
     nickname = str(claims.get("nickname") or "").strip() or username
+    job_no = str(claims.get("jobNo") or "").strip()
+    # 对话日志用户列与搜索统一读 asker.username：展示为「汉语姓名(工号)」，如 王旭博(WangXubo)
+    display_label = f"{nickname}({job_no})" if job_no and job_no != nickname else nickname
     return {
-        "username": username,
+        "username": display_label,
         "nick_name": nickname,
         "nickName": nickname,
+        "job_no": job_no,
         "source": JSB_LOGIN_TYPE,
     }
 
@@ -148,10 +152,12 @@ def get_jsb_session_profile(token):
     info = session.get("profile") or {}
     username = info.get("username") or f"user_{session.get('chat_user_id', '')[:8]}"
     nick_name = info.get("nick_name") or username
+    job_no = info.get("job_no") or ""
     return SimpleNamespace(
         id=str(session.get("chat_user_id") or ""),
         username=username,
         nick_name=nick_name,
+        job_no=job_no,
         email="",
         language=None,
         source=JSB_LOGIN_TYPE,

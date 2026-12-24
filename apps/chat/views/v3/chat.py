@@ -270,7 +270,7 @@ class ChatView(APIView):
         principal_profile = request.user.profile
         jsb_profile = None
         if str(getattr(principal_profile, "source", "") or "").upper() == "JSB":
-            jsb_profile = {"username": principal_profile.username, "nick_name": principal_profile.nick_name}
+            jsb_profile = {"username": principal_profile.username, "nick_name": principal_profile.nick_name, "job_no": getattr(principal_profile, "job_no", "")}
         return ChatSerializers(
             data={
                 "chat_id": chat_id,
