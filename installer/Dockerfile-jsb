@@ -22,6 +22,7 @@ COPY apps/chat/serializers/chat_embed_serializers.py /opt/maxkb-app/apps/chat/se
 COPY apps/chat/views/v3/chat.py /opt/maxkb-app/apps/chat/views/v3/chat.py
 COPY apps/chat/urls.py /opt/maxkb-app/apps/chat/urls.py
 COPY apps/maxkb/conf.py /opt/maxkb-app/apps/maxkb/conf.py
+COPY apps/models_provider/impl/vllm_model_provider/model/whisper_sst.py /opt/maxkb-app/apps/models_provider/impl/vllm_model_provider/model/whisper_sst.py
 COPY apps/chat/template/embed.js /opt/maxkb-app/apps/chat/template/embed.js
 COPY apps/application/workflow/nodes/ai_chat_node/agent.py /opt/maxkb-app/apps/application/workflow/nodes/ai_chat_node/agent.py
 
