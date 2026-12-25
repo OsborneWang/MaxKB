@@ -22,6 +22,8 @@ COPY apps/chat/serializers/chat_embed_serializers.py /opt/maxkb-app/apps/chat/se
 COPY apps/chat/views/v3/chat.py /opt/maxkb-app/apps/chat/views/v3/chat.py
 COPY apps/chat/urls.py /opt/maxkb-app/apps/chat/urls.py
 COPY apps/maxkb/conf.py /opt/maxkb-app/apps/maxkb/conf.py
+COPY apps/chat/template/embed.js /opt/maxkb-app/apps/chat/template/embed.js
+COPY apps/application/workflow/nodes/ai_chat_node/agent.py /opt/maxkb-app/apps/application/workflow/nodes/ai_chat_node/agent.py
 
 # Tests: included inside the image so verification is reproducible anywhere.
 COPY apps/chat/tests/test_jsb_identity.py /opt/maxkb-app/apps/chat/tests/test_jsb_identity.py
@@ -29,3 +31,5 @@ COPY apps/chat/tests/test_jsb_identity.py /opt/maxkb-app/apps/chat/tests/test_js
 # Frontend: rebuilt chat bundle (embed hides MaxKB account menu, postMessage credential bridge).
 RUN rm -rf /opt/maxkb-app/ui/dist/chat
 COPY --from=ui-builder /ui/dist/chat/ /opt/maxkb-app/ui/dist/chat/
+# Also refresh apps/static/chat if present (Whistle/nginx static dir layout)
+RUN if [ -d /opt/maxkb-app/apps/static/chat ]; then rm -rf /opt/maxkb-app/apps/static/chat && cp -r /opt/maxkb-app/ui/dist/chat /opt/maxkb-app/apps/static/chat; fi

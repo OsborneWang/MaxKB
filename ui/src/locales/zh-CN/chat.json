@@ -71,7 +71,8 @@
     "pauseReading": "暂停朗读",
     "resumeReading": "继续朗读",
     "synthesisFailedMessage": "语音合成失败",
-    "playbackFailedMessage": "语音播放失败"
+    "playbackFailedMessage": "语音播放失败",
+    "insecureContextMessage": "当前页面不是 HTTPS 安全上下文（如通过局域网 IP 的 HTTP 访问），浏览器禁止调用麦克风，请改用 HTTPS 或 localhost 地址访问"
   },
   "feedback": {
     "positive": "赞同",

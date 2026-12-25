@@ -71,7 +71,8 @@
     "pauseReading": "Pause reading",
     "resumeReading": "Resume reading",
     "synthesisFailedMessage": "Speech synthesis failed",
-    "playbackFailedMessage": "Audio playback failed"
+    "playbackFailedMessage": "Audio playback failed",
+    "insecureContextMessage": "Microphone access is blocked on non-secure pages (HTTP over LAN IP). Please access via HTTPS or localhost."
   },
   "feedback": {
     "positive": "Like",

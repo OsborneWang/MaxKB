@@ -47,6 +47,11 @@ export function useVoiceRecorder(onRecorded: (audio: Blob) => void) {
 
   const start = () => {
     if (recorder) return
+    // 提前检查安全上下文与 mediaDevices：避免 recorder-core 在非 HTTPS 或跨域失败分支里访问 window.top 抛出误导性的“跨域”提示
+    if (!window.isSecureContext || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      MsgError(t('chat.voice.insecureContextMessage'))
+      return
+    }
     const instance: RecorderInstance = new Recorder({
       type: 'mp3',
       bitRate: 128,

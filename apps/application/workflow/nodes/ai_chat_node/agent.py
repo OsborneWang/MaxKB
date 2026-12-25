@@ -141,7 +141,8 @@ class ToolCallStreamManagement:
 
 
 # deepagents 内置的文件与 Shell 工具
-_FILESYSTEM_TOOL_NAMES = frozenset({"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute"})
+# deepagents 内置的文件/Shell 工具，以及子代理委派工具 task（统一隐藏，确保模型只能看到后台授权的 MCP/节点工具）
+_FILESYSTEM_TOOL_NAMES = frozenset({"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute", "task"})
 
 
 class HideFilesystemToolsMiddleware(AgentMiddleware):

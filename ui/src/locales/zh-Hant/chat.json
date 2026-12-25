@@ -71,7 +71,8 @@
     "pauseReading": "暫停朗讀",
     "resumeReading": "繼續朗讀",
     "synthesisFailedMessage": "語音合成失敗",
-    "playbackFailedMessage": "語音播放失敗"
+    "playbackFailedMessage": "語音播放失敗",
+    "insecureContextMessage": "目前頁面不是 HTTPS 安全內容（例如透過區域網路 IP 的 HTTP 存取），瀏覽器禁止呼叫麥克風，請改用 HTTPS 或 localhost 網址存取"
   },
   "feedback": {
     "positive": "贊同",
